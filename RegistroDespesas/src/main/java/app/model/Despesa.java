@@ -1,15 +1,30 @@
 package app.model;
 
+import jakarta.persistence.*; // Importa todas as anotações JPA
 import java.time.LocalDate;
 
+@Entity // Marca esta classe como uma Entidade JPA
+@Table(name = "despesas") // Mapeia esta entidade para a tabela 'despesas' no banco
 public class Despesa {
+
+    @Id // Define 'id' como a chave primária
+    @GeneratedValue(strategy = GenerationType.IDENTITY) // O PostgreSQL gera o ID (SERIAL)
     private int id;
+
     private String descricao;
+
     private double valor;
+
+    @Column(name = "data_despesa") // Opcional: define um nome de coluna explícito
     private LocalDate data;
+
     private String categoria;
 
-    // Construtor
+    // 1. CONSTRUTOR VAZIO (OBRIGATÓRIO PELO JPA)
+    public Despesa() {
+    }
+
+    // 2. CONSTRUTOR COMPLETO
     public Despesa(int id, String descricao, double valor, LocalDate data, String categoria) {
         this.id = id;
         this.descricao = descricao;
@@ -60,10 +75,5 @@ public class Despesa {
         this.categoria = categoria;
     }
 
-    // Método utilitário para formatar a despesa para o CSV
-    public String toCsvString() {
-        // Formato: id,descricao,valor,data,categoria
-        return String.format("%d,%s,%.2f,%s,%s",
-                id, descricao, valor, data.toString(), categoria);
-    }
+    // O método toCsvString() foi removido pois a persistência agora é gerenciada pelo JPA.
 }

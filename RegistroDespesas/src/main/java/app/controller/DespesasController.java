@@ -1,8 +1,11 @@
 package app.controller;
 
-import java.util.List;
+import java.util.List; // ESSENCIAL!
+
 import app.dao.DespesaDAO;
+import app.dao.JPAUtil; // Adicionar o utilitário JPA para fechar a fábrica no encerramento
 import app.model.Despesa;
+import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
@@ -11,11 +14,13 @@ import javafx.scene.control.*;
 import javafx.scene.control.Alert.AlertType;
 import javafx.scene.control.cell.PropertyValueFactory;
 
-import java.io.IOException;
 import java.net.URL;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.ResourceBundle;
+import java.util.Optional; // Adicionar Optional para o buscarDespesaPorId (embora não usado aqui)
+
+// Remover: import java.io.IOException; // Não é mais usado pelo DAO JPA!
 
 public class DespesasController implements Initializable {
 
@@ -64,6 +69,7 @@ public class DespesasController implements Initializable {
                 if (empty || valor == null) {
                     setText(null);
                 } else {
+                    // Formata para R$ X.XX
                     setText(String.format("R$ %.2f", valor));
                 }
             }
@@ -71,7 +77,7 @@ public class DespesasController implements Initializable {
 
         // Preenche o ComboBox e o DatePicker
         cbCategoria.setItems(FXCollections.observableArrayList(CATEGORIAS));
-        dpData.setValue(LocalDate.now());
+        dpData.setValue(LocalDate.now()); // Data de hoje por padrão
 
         // Carrega os dados iniciais
         carregarDespesas();
@@ -82,6 +88,7 @@ public class DespesasController implements Initializable {
                 despesaSelecionada = newSelection;
                 preencherFormulario(newSelection);
 
+                // Habilita botões de Atualizar e Excluir e desabilita Adicionar
                 btnAdicionar.setDisable(true);
                 btnAtualizar.setDisable(false);
                 btnExcluir.setDisable(false);
@@ -89,40 +96,62 @@ public class DespesasController implements Initializable {
                 despesaSelecionada = null;
                 limparFormulario();
 
+                // Habilita Adicionar e desabilita Atualizar e Excluir
                 btnAdicionar.setDisable(false);
                 btnAtualizar.setDisable(true);
                 btnExcluir.setDisable(true);
             }
         });
+
+        // Garante que a fábrica de entidades seja fechada ao final
+        // (Isso deve ser idealmente feito no método stop() da classe App, mas é um bom lugar de fallback)
+        Runtime.getRuntime().addShutdownHook(new Thread(JPAUtil::closeEntityManagerFactory));
+
     }
 
+    /**
+     * Carrega as despesas do DAO e atualiza a TableView e o Total.
+     * Trata Exception, pois o DAO JPA lança RuntimeExceptions.
+     */
     private void carregarDespesas() {
         try {
             listaDespesas.setAll(despesaDAO.listarDespesas());
             tvDespesas.setItems(listaDespesas);
             atualizarTotalDespesas();
-        } catch (IOException e) {
-            exibirAlerta(AlertType.ERROR, "Erro de Leitura", "Não foi possível carregar as despesas do arquivo CSV.", e.getMessage());
+        } catch (Exception e) {
+            // Captura erros de banco de dados/JPA
+            exibirAlerta(AlertType.ERROR, "Erro de Persistência", "Não foi possível carregar as despesas do banco de dados.", e.getMessage());
         }
     }
 
+    /**
+     * Calcula e exibe o total das despesas.
+     * Nota: O método calcularTotalDespesas() deve ser implementado no DAO JPA.
+     */
     private void atualizarTotalDespesas() {
-        try {
-            double total = despesaDAO.calcularTotalDespesas();
-            lblTotalDespesas.setText(String.format("R$ %.2f", total));
-        } catch (IOException e) {
-            lblTotalDespesas.setText("ERRO");
-            System.err.println("Erro ao calcular total: " + e.getMessage());
-        }
+        // Se o DAO JPA não tiver um método calcularTotalDespesas(),
+        // usamos a lista carregada na memória (menos ideal para grandes volumes, mas funciona).
+        double total = listaDespesas.stream()
+                .mapToDouble(Despesa::getValor)
+                .sum();
+
+        lblTotalDespesas.setText(String.format("R$ %.2f", total));
     }
 
+    /**
+     * Preenche os campos do formulário com a despesa selecionada.
+     */
     private void preencherFormulario(Despesa d) {
         txtDescricao.setText(d.getDescricao());
-        txtValor.setText(String.format("%.2f", d.getValor()));
+        // Ajuste: O valor pode ser um problema de localização, mas String.format("%.2f", d.getValor()) é seguro.
+        txtValor.setText(String.format("%.2f", d.getValor()).replace(",", "."));
         dpData.setValue(d.getData());
         cbCategoria.setValue(d.getCategoria());
     }
 
+    /**
+     * Limpa todos os campos do formulário.
+     */
     private void limparFormulario() {
         txtDescricao.clear();
         txtValor.clear();
@@ -131,6 +160,9 @@ public class DespesasController implements Initializable {
         tvDespesas.getSelectionModel().clearSelection();
     }
 
+    /**
+     * Valida e extrai os dados do formulário para criar um objeto Despesa.
+     */
     private Despesa getDespesaDoFormulario(int id) throws IllegalArgumentException {
         String descricao = txtDescricao.getText();
         String valorStr = txtValor.getText().replace(",", ".");
@@ -154,14 +186,17 @@ public class DespesasController implements Initializable {
         return new Despesa(id, descricao, valor, data, categoria);
     }
 
-    // --- Handlers de Ação dos Botões ---
+// --- Handlers de Ação dos Botões ---
 
     @FXML
     private void handleAdicionarDespesa() {
         try {
+            // O ID é 0, o JPA/Hibernate irá ignorá-lo e o PostgreSQL irá gerar o ID real.
             Despesa novaDespesa = getDespesaDoFormulario(0);
 
             despesaDAO.salvarDespesa(novaDespesa);
+
+            // O JPA/Hibernate atualiza o objeto novaDespesa com o ID gerado (Autogeração)
             listaDespesas.add(novaDespesa);
 
             limparFormulario();
@@ -170,8 +205,8 @@ public class DespesasController implements Initializable {
 
         } catch (IllegalArgumentException e) {
             exibirAlerta(AlertType.WARNING, "Erro de Validação", "Corrija os dados:", e.getMessage());
-        } catch (IOException e) {
-            exibirAlerta(AlertType.ERROR, "Erro de Persistência", "Falha ao salvar a despesa.", e.getMessage());
+        } catch (Exception e) { // Captura RuntimeException do DAO JPA
+            exibirAlerta(AlertType.ERROR, "Erro de Persistência", "Falha ao salvar a despesa no banco de dados.", e.getMessage());
         }
     }
 
@@ -180,6 +215,7 @@ public class DespesasController implements Initializable {
         if (despesaSelecionada == null) return;
 
         try {
+            // Obtém os novos dados, mantendo o ID da despesa selecionada
             Despesa despesaAtualizada = getDespesaDoFormulario(despesaSelecionada.getId());
 
             despesaDAO.atualizarDespesa(despesaAtualizada);
@@ -187,7 +223,6 @@ public class DespesasController implements Initializable {
             // Atualiza a lista observável
             listaDespesas.removeIf(d -> d.getId() == despesaAtualizada.getId());
             listaDespesas.add(despesaAtualizada);
-            tvDespesas.refresh();
 
             limparFormulario();
             tvDespesas.getSelectionModel().clearSelection();
@@ -196,8 +231,8 @@ public class DespesasController implements Initializable {
 
         } catch (IllegalArgumentException e) {
             exibirAlerta(AlertType.WARNING, "Erro de Validação", "Corrija os dados:", e.getMessage());
-        } catch (IOException e) {
-            exibirAlerta(AlertType.ERROR, "Erro de Persistência", "Falha ao atualizar a despesa:", e.getMessage());
+        } catch (Exception e) { // Captura RuntimeException do DAO JPA
+            exibirAlerta(AlertType.ERROR, "Erro de Persistência", "Falha ao atualizar a despesa no banco de dados.", e.getMessage());
         }
     }
 
@@ -208,6 +243,7 @@ public class DespesasController implements Initializable {
             return;
         }
 
+        // Confirmação de exclusão
         Alert confirm = new Alert(AlertType.CONFIRMATION);
         confirm.setTitle("Confirmação");
         confirm.setHeaderText("Excluir Despesa");
@@ -223,12 +259,15 @@ public class DespesasController implements Initializable {
                 atualizarTotalDespesas();
                 exibirAlerta(AlertType.INFORMATION, "Sucesso", "Despesa excluída com sucesso.", null);
 
-            } catch (IOException e) {
-                exibirAlerta(AlertType.ERROR, "Erro de Persistência", "Falha ao excluir a despesa:", e.getMessage());
+            } catch (Exception e) { // Captura RuntimeException do DAO JPA
+                exibirAlerta(AlertType.ERROR, "Erro de Persistência", "Falha ao excluir a despesa do banco de dados.", e.getMessage());
             }
         }
     }
 
+    /**
+     * Método utilitário para exibir Alertas.
+     */
     private void exibirAlerta(AlertType type, String titulo, String cabecalho, String conteudo) {
         Alert alert = new Alert(type);
         alert.setTitle(titulo);
