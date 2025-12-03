@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+<?import java.lang.Double?>
+<?import java.lang.String?>
+
+<VBox alignment="TOP_CENTER" spacing="10.0" xmlns:fx="http://javafx.com/fxml/1"
+      xmlns="http://javafx.com/javafx/17"
+      fx:controller="app.controller.DespesasController">
+    <padding>
+        <Insets bottom="20.0" left="20.0" right="20.0" top="20.0" />
+    </padding>
+
+    <Label style="-fx-font-size: 18px; -fx-font-weight: bold;" text="Registro de Despesas Pessoais" />
+
+    <GridPane hgap="10.0" vgap="10.0">
+        <columnConstraints>
+            <ColumnConstraints hgrow="SOMETIMES" minWidth="10.0" prefWidth="100.0" />
+            <ColumnConstraints hgrow="SOMETIMES" minWidth="10.0" prefWidth="200.0" />
+        </columnConstraints>
+
+        <Label text="Descrição:" GridPane.rowIndex="0" GridPane.columnIndex="0" />
+        <TextField fx:id="txtDescricao" promptText="Ex: Almoço de sexta" GridPane.rowIndex="0" GridPane.columnIndex="1" />
+
+        <Label text="Valor (R$):" GridPane.rowIndex="1" GridPane.columnIndex="0" />
+        <TextField fx:id="txtValor" promptText="Ex: 35.00" GridPane.rowIndex="1" GridPane.columnIndex="1" />
+
+        <Label text="Data:" GridPane.rowIndex="2" GridPane.columnIndex="0" />
+        <DatePicker fx:id="dpData" GridPane.rowIndex="2" GridPane.columnIndex="1" />
+
+        <Label text="Categoria:" GridPane.rowIndex="3" GridPane.columnIndex="0" />
+        <ComboBox fx:id="cbCategoria" prefWidth="200.0" GridPane.rowIndex="3" GridPane.columnIndex="1" />
+    </GridPane>
+
+    <HBox alignment="CENTER" spacing="10.0">
+        <Button fx:id="btnAdicionar" text="Adicionar Despesa" onAction="#handleAdicionarDespesa" />
+        <Button fx:id="btnAtualizar" text="Atualizar Despesa" onAction="#handleAtualizarDespesa" disable="true"/>
+        <Button fx:id="btnExcluir" text="Excluir Despesa" onAction="#handleExcluirDespesa" disable="true" />
+    </HBox>
+
+    <Separator />
+
+    <Label style="-fx-font-weight: bold;" text="Extrato de Despesas" />
+
+    <TableView fx:id="tvDespesas" VBox.vgrow="ALWAYS">
+        <columns>
+            <TableColumn fx:id="colId" text="ID" prefWidth="40.0" />
+            <TableColumn fx:id="colDescricao" text="Descrição" prefWidth="180.0" />
+            <TableColumn fx:id="colValor" text="Valor (R$)" prefWidth="100.0" />
+            <TableColumn fx:id="colData" text="Data" prefWidth="90.0" />
+            <TableColumn fx:id="colCategoria" text="Categoria" prefWidth="120.0" />
+        </columns>
+    </TableView>
+
+    <HBox alignment="CENTER_RIGHT" spacing="10.0">
+        <Label style="-fx-font-weight: bold;" text="Total de Despesas:" />
+        <Label fx:id="lblTotalDespesas" style="-fx-font-weight: bold; -fx-text-fill: red;" text="R$ 0.00" />
+    </HBox>
+</VBox>
